@@ -1,6 +1,8 @@
 # Project presentation
 
-The supplied slide deck is [`lighthouse_project_presentation.pptx`](lighthouse_project_presentation.pptx). It presents Lighthouse as a directional acoustic sprayer: a five-microphone circular array detects an acoustic event, estimates its direction, rotates the mechanism and sprays water toward the source.
+The current PowerPoint slide deck is [`lighthouse_project_presentation.pptx`](lighthouse_project_presentation.pptx). It presents Lighthouse as a directional acoustic sprayer: a five-microphone circular array detects an acoustic event, estimates its direction, rotates the mechanism and sprays water toward the source.
+
+The matching original Keynote file was not present in either workspace during this update, so only the PowerPoint format is currently linked here. Add the original `.key` file alongside the PPTX and link it from this page when it is available.
 
 The speaker notes distinguish the main five-microphone localization system from a later optional experiment:
 

@@ -2,6 +2,10 @@
 
 Lighthouse combines a five-microphone STM32 sound-localization system with a separate, optional sixth-microphone GO voice-trigger path. The GO path uses an ESP32 for audio acquisition and a host PC for Python keyword recognition; it does not use the five-microphone localization array.
 
+![Lighthouse prototype](docs/hardware/photos/lighthouse-prototype-final.png)
+
+*Lighthouse directional acoustic sprayer prototype.*
+
 ## Firmware and software
 
 - **STM32CubeIDE:** STM32F411 firmware at `Core/Src/main.c`, with CubeMX configuration in `Lighthouse.ioc`.
