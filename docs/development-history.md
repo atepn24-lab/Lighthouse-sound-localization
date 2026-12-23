@@ -48,3 +48,7 @@ The separately supplied `go_word_recognition.zip` contains a host-PC PyTorch exp
 | 2 Oct 2026 | `detect_go.py` | A live host-PC detector using framed audio packets, sequence numbers and CRC-16/CCITT; it sends a `G` command to the ESP32 after a high-confidence detection. |
 
 The GO archive did not include the public dataset, personal recordings, split manifests or matching ESP32 firmware. It is therefore preserved as a separate optional software experiment, not as evidence that the complete sixth-microphone trigger path was validated end to end.
+
+### Repository integration update — 23 December 2026
+
+The matching ESP32 PlatformIO firmware is now included at `firmware/esp32/` (`platformio.ini` and `src/main.cpp`). This adds the firmware source to the repository without changing the earlier archive history or implying that end-to-end hardware operation has been independently verified. The sixth microphone remains part of the separate GO voice-recognition path, not the five-microphone localization array.

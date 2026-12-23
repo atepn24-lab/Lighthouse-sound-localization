@@ -49,9 +49,9 @@ This is a description of the source organization and processing intent. It is no
 
 ## Separate optional voice-trigger experiment
 
-The presentation and supplied Python archive describe a separate experiment using a sixth INMP441 and an ESP32 to recognize a spoken “GO” command. The host-PC Python application receives framed 16 kHz mono PCM over USB serial, validates packet sequence and CRC-16/CCITT, converts one-second windows to 40-band log-Mel features, and applies a two-class PyTorch CNN (`NOT_GO` / `GO`). A detection at or above the configured 0.95 probability threshold sends `G` to the ESP32; the comments in `detect_go.py` say that the ESP32 forwards it to STM32 UART1.
+The separate GO voice-trigger path uses a sixth INMP441 and an ESP32, with host-PC Python recognizing a spoken “GO” command. The ESP32 PlatformIO firmware is included at `firmware/esp32/`. The Python application receives framed 16 kHz mono PCM over USB serial, validates packet sequence and CRC-16/CCITT, converts one-second windows to 40-band log-Mel features, and applies a two-class PyTorch CNN (`NOT_GO` / `GO`). A detection at or above the configured 0.95 probability threshold sends `G` to the ESP32; it forwards the byte to STM32 UART1. This link uses 115200 baud, 8N1: ESP32 GPIO16 TX to STM32 PA10 RX, and ESP32 GPIO17 RX from STM32 PA9 TX.
 
-This extension does not use the five-microphone array, GCC-PHAT, TDOA or DOA. Its code and checkpoints are preserved in [extensions/go-word-recognition](../../extensions/go-word-recognition/README.md). The supplied archive does not include the matching ESP32 firmware or the public/personal datasets, so the complete transport and trigger chain is not independently reproducible from the supplied files alone. Keep this path separate from the main localization pipeline unless integration is later implemented and verified as one design.
+This extension uses a separate sixth microphone and does not use the five-microphone localization array, GCC-PHAT, TDOA or DOA. Its code and checkpoints are in [extensions/go-word-recognition](../../extensions/go-word-recognition/README.md). The public and personal datasets are not included, and inclusion of the matching ESP32 firmware does not itself establish end-to-end hardware validation.
 
 ## Important architecture constraint: stream timing
 

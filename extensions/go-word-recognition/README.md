@@ -1,6 +1,6 @@
 # Optional extension: “GO” keyword recognition
 
-This directory contains a separate speech-command experiment associated with Lighthouse. It recognizes the spoken word **“GO”** using a sixth INMP441 microphone connected to an ESP32. It is not part of the five-microphone acoustic-localization path and does not use GCC-PHAT, TDOA, or DOA. The supplied project presentation explicitly describes it as an optional, separate experiment.
+This directory contains Lighthouse's separate speech-command path. It recognizes the spoken word **“GO”** using a sixth INMP441 microphone connected to the ESP32 PlatformIO firmware in [`firmware/esp32/`](../../firmware/esp32/). It is separate from the five-microphone STM32 acoustic-localization path and does not use GCC-PHAT, TDOA, or DOA.
 
 ## Functional overview
 
@@ -17,9 +17,9 @@ flowchart LR
     I --> J[STM32 UART1 command input]
 ```
 
-The Python live detector uses 16 kHz, signed 16-bit mono PCM. It validates ESP32 audio frames using the `AA 55` sync bytes, packet type `0x01`, a 32-bit sequence number, a 256-sample payload and CRC-16/CCITT. The model evaluates one-second windows, advanced every 0.25 seconds. A trigger requires a GO probability of at least `0.95`, subject to a one-second cooldown. The script then sends `G` to the ESP32; its comments state that ESP32 firmware forwards this command to STM32 UART1 (GPIO17 TX).
+The Python live detector uses 16 kHz, signed 16-bit mono PCM. It validates ESP32 audio frames using the `AA 55` sync bytes, packet type `0x01`, a 32-bit sequence number, a 256-sample payload and CRC-16/CCITT. The model evaluates one-second windows, advanced every 0.25 seconds. A trigger requires a GO probability of at least `0.95`, subject to a one-second cooldown. The script sends `G` to the ESP32, which forwards it to STM32 UART1. The UART is **115200 baud, 8N1**: **ESP32 GPIO16 TX → STM32 PA10 RX** and **ESP32 GPIO17 RX ← STM32 PA9 TX**.
 
-**Integration boundary:** the supplied ZIP contains the Python application and model checkpoints, but it does not contain the matching ESP32 firmware (`main.cpp`) or the STM32-side command-handler documentation. Therefore the serial protocol and end-to-end trigger path cannot be reproduced from this folder alone. The ESP32 firmware must match the packet framing and command behavior expected by `detect_go.py`.
+The matching ESP32 PlatformIO source is included at `firmware/esp32/platformio.ini` and `firmware/esp32/src/main.cpp`. The Python detector uses 400000 baud over USB serial with the ESP32; the inter-controller UART uses 115200 baud, 8N1.
 
 ## Folder contents
 
@@ -108,7 +108,7 @@ See [`models/README.md`](models/README.md). Stored metrics are reported as check
 ## Important limitations and reproducibility notes
 
 - No public or personal dataset is included. Download / record the datasets locally.
-- No ESP32 firmware is included, even though `detect_go.py` requires a matching framed serial protocol and command forwarding behavior.
+- The matching ESP32 firmware is included at `firmware/esp32/`; the public and personal audio datasets are not included.
 - The `record_training_data.py` path uses a simpler raw-audio streaming exchange, different from the framed protocol in `detect_go.py`; use a matching ESP32 firmware version for each script.
 - The serial port is configurable through `LIGHTHOUSE_GO_SERIAL_PORT`; default is `COM3`.
 - The supplied checkpoint scores are not independently verified test evidence in this repository.

@@ -1,6 +1,15 @@
-# STM32F411 five-microphone firmware
+# Lighthouse sound localization and GO voice trigger
 
-This folder is the active STM32CubeIDE project snapshot supplied for Lighthouse. The main application source is `Core/Src/main.c` and the CubeMX configuration is `Lighthouse.ioc`.
+Lighthouse combines a five-microphone STM32 sound-localization system with a separate, optional sixth-microphone GO voice-trigger path. The GO path uses an ESP32 for audio acquisition and a host PC for Python keyword recognition; it does not use the five-microphone localization array.
+
+## Firmware and software
+
+- **STM32CubeIDE:** STM32F411 firmware at `Core/Src/main.c`, with CubeMX configuration in `Lighthouse.ioc`.
+- **ESP32 PlatformIO:** firmware project at [`firmware/esp32/`](firmware/esp32/), configured for the `esp32dev` board and Arduino framework.
+- **GO recognition:** Python application, training tools and model checkpoints at [`extensions/go-word-recognition/`](extensions/go-word-recognition/README.md).
+- **Project documentation:** see [`docs/README.md`](docs/README.md).
+
+The ESP32 GO path uses UART1 at **115200 baud, 8N1**: **ESP32 GPIO16 TX → STM32 PA10 RX** and **ESP32 GPIO17 RX ← STM32 PA9 TX**. The GO recognition microphone is a sixth microphone, separate from the STM32 five-microphone localization array.
 
 ## Target and interfaces
 
@@ -12,7 +21,7 @@ This folder is the active STM32CubeIDE project snapshot supplied for Lighthouse.
 - Receive: circular DMA
 - Middleware/drivers: STM32 HAL and CMSIS, preserved in `Drivers/`
 
-The channel mapping and pins are documented at the repository level in [`docs/hardware/microphone-array.md`](../../docs/hardware/microphone-array.md).
+The channel mapping and pins are documented in [`docs/hardware/microphone-array.md`](docs/hardware/microphone-array.md).
 
 ## Import into STM32CubeIDE
 
@@ -35,4 +44,4 @@ Generated `Debug/` and `Release/` directories and compiled artifacts are exclude
 
 ## Verification note
 
-This is a preserved source/configuration snapshot. It has not been independently built or flashed during packaging. See the root [README](../../README.md) and [development status](../../docs/development-status.md) for the distinction between implemented code and hardware-verified stages.
+This is a preserved source/configuration snapshot. It has not been independently built or flashed during packaging. See [development status](docs/development-status.md) for the distinction between implemented code and hardware-verified stages.

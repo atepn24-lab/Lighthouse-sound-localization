@@ -53,3 +53,18 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# PlatformIO build output
+.pio/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# macOS metadata
+.DS_Store
+
+# Local IDE build output
+Debug/
+Release/
+build/
