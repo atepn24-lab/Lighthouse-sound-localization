@@ -1,51 +1,197 @@
-# Lighthouse sound localization and GO voice trigger
+# Lighthouse
+<p align="center">
+  <strong>Embedded Acoustic Localization & Directional Spraying Prototype</strong><br/>
+  <sub>STM32F411 · 5-channel I²S microphone array · GCC-PHAT / TDOA / DOA · ESP32 voice-trigger extension · PyTorch</sub>
+</p>
 
-Lighthouse combines a five-microphone STM32 sound-localization system with a separate, optional sixth-microphone GO voice-trigger path. The GO path uses an ESP32 for audio acquisition and a host PC for Python keyword recognition; it does not use the five-microphone localization array.
+<p align="center">
+  <img src="docs/hardware/photos/lighthouse-prototype-final.png" alt="Lighthouse directional acoustic sprayer prototype" width="560"/>
+</p>
 
-![Lighthouse prototype](docs/hardware/photos/lighthouse-prototype-final.png)
+<p align="center"><em>Physical Lighthouse prototype</em></p>
 
-*Lighthouse directional acoustic sprayer prototype.*
+## Overview
 
-## Firmware and software
+**Lighthouse** is an embedded acoustic-localization prototype designed to estimate the direction of a sound source and orient a water-spraying mechanism toward it.
 
-- **STM32CubeIDE:** STM32F411 firmware at `Core/Src/main.c`, with CubeMX configuration in `Lighthouse.ioc`.
-- **ESP32 PlatformIO:** firmware project at [`firmware/esp32/`](firmware/esp32/), configured for the `esp32dev` board and Arduino framework.
-- **GO recognition:** Python application, training tools and model checkpoints at [`extensions/go-word-recognition/`](extensions/go-word-recognition/README.md).
-- **Project documentation:** see [`docs/README.md`](docs/README.md).
+The primary system uses a circular array of five INMP441 digital MEMS microphones. An STM32F411 acquires the microphone signals through three I²S peripherals and processes them using pairwise GCC-PHAT correlation, time-difference-of-arrival (TDOA) estimation and SRP-PHAT-based direction search. The resulting direction estimate is used by the actuator-control code to steer a stepper-driven mechanism and control the pump.
 
-The ESP32 GO path uses UART1 at **115200 baud, 8N1**: **ESP32 GPIO16 TX → STM32 PA10 RX** and **ESP32 GPIO17 RX ← STM32 PA9 TX**. The GO recognition microphone is a sixth microphone, separate from the STM32 five-microphone localization array.
+The repository also contains a separate **GO voice-trigger extension**. It uses a sixth INMP441 microphone connected to an ESP32, with a host computer running a PyTorch keyword-recognition model. This extension is distinct from the five-microphone localization array: it does not calculate TDOA or DOA.
 
-## Target and interfaces
+## System architecture
 
-- MCU: STM32F411CEU6 (Black Pill board)
-- Audio sensors: 5 × INMP441
-- I²S: SPI1/I²S1, SPI2/I²S2 and SPI3/I²S3
-- Data format: Philips 24-bit I²S
-- Nominal sample-rate setting: 16 kHz (CubeMX reports 15.957 kHz)
-- Receive: circular DMA
-- Middleware/drivers: STM32 HAL and CMSIS, preserved in `Drivers/`
+### Five-microphone localization and actuation
 
-The channel mapping and pins are documented in [`docs/hardware/microphone-array.md`](docs/hardware/microphone-array.md).
+```mermaid
+flowchart TD
+    A[Acoustic event] --> B[5 × INMP441 array]
+    B --> C[3 I²S receive peripherals]
+    C --> D[Circular DMA acquisition]
+    D --> E[Sample reconstruction and filtering]
+    E --> F[10 pairwise GCC-PHAT correlations]
+    F --> G[TDOA estimates]
+    G --> H[SRP-PHAT direction search]
+    H --> I[DOA estimate]
+    I --> J[Stepper steering]
+    J --> K[Pump control]
+```
 
-## Import into STM32CubeIDE
+### Separate GO voice-trigger extension
 
-1. Select **File → Import → General → Existing Projects into Workspace**.
-2. Browse to this directory.
-3. Select the detected `Lighthouse` project and finish the import.
-4. Build the project using the configuration available in the workspace.
+```mermaid
+flowchart LR
+    A[6th INMP441] --> B[ESP32 audio acquisition]
+    B -->|Framed PCM over USB serial| C[Host PC]
+    C --> D[Python / PyTorch CNN]
+    D -->|GO detection: G| B
+    B -->|UART1 · 115200 baud| E[STM32 command handler]
+```
 
-## Files that must remain with the project
+The voice-trigger path and the five-microphone localization path are separate subsystems. The ESP32 forwards the one-byte `G` command to the STM32; it does not transmit the sixth microphone's audio into the STM32 localization pipeline.
 
-Keep the complete project metadata and source tree, including `.project`, `.cproject`, `.mxproject`, `.settings/`, `Lighthouse.ioc`, `Core/`, `Drivers/`, startup source and both linker scripts. Do not copy only `main.c` into a new project.
+## Core hardware and interfaces
 
-## Configuration preservation
+| Subsystem | Components / configuration |
+|---|---|
+| Main controller | STM32F411CEU6 Black Pill |
+| Localization array | 5 × INMP441 digital MEMS microphones |
+| Audio acquisition | I²S1, I²S2 and I²S3; circular DMA |
+| Audio format | Philips 24-bit I²S; nominal 16 kHz (CubeMX reports 15.957 kHz) |
+| Localization processing | GCC-PHAT, TDOA and SRP-PHAT-style DOA estimation |
+| Actuation | Stepper-driven steering mechanism and water pump |
+| Voice-trigger controller | ESP32 development board (PlatformIO target: `esp32dev`) |
+| Voice-trigger input | 1 additional INMP441 microphone |
+| Keyword recognition | Host-side Python application using PyTorch |
 
-`Lighthouse.ioc` is included as the saved CubeMX configuration. Do not change clock, I²S, GPIO, DMA or pin assignments as part of documentation or repository cleanup. Avoid generating code from CubeMX unless you intentionally need a hardware-configuration change and have saved a backup.
+### ESP32–STM32 command link
 
-## Build outputs
+The ESP32 forwards the single-byte `G` command to STM32 USART1 over UART1 at **115200 baud, 8N1**.
 
-Generated `Debug/` and `Release/` directories and compiled artifacts are excluded by the repository `.gitignore`. STM32CubeIDE can recreate them locally.
+| Signal | Connection |
+|---|---|
+| ESP32 GPIO16 TX | STM32 PA10 / USART1 RX |
+| ESP32 GPIO17 RX | STM32 PA9 / USART1 TX |
+| Ground | Common GND |
 
-## Verification note
+The ESP32–host USB serial connection uses **400000 baud** for framed audio transfer. Detailed packet handling and setup instructions are documented in the [GO recognition guide](extensions/go-word-recognition/README.md).
 
-This is a preserved source/configuration snapshot. It has not been independently built or flashed during packaging. See [development status](docs/development-status.md) for the distinction between implemented code and hardware-verified stages.
+## Repository structure
+
+```text
+.
+├── Core/                         # STM32 application source
+├── Drivers/                      # STM32 HAL and CMSIS dependencies
+├── firmware/
+│   └── esp32/                    # ESP32 PlatformIO project
+├── extensions/
+│   └── go-word-recognition/      # Python, PyTorch models and scripts
+├── docs/
+│   ├── algorithms/               # Localization processing notes
+│   ├── architecture/             # System architecture
+│   ├── hardware/
+│   │   ├── cad/                  # Fusion 360, STEP and STL models
+│   │   ├── photos/               # Prototype and hardware photographs
+│   │   └── videos/               # Demonstration recordings
+│   ├── presentation/             # Project presentation
+│   └── verification/             # Validation plan and test records
+├── tools/
+│   └── audio_capture/            # Audio capture utility
+├── archive/                      # Historical development snapshots
+└── Lighthouse.ioc                # STM32CubeMX configuration
+```
+
+## Getting started
+
+### 1. STM32 firmware — STM32CubeIDE
+
+1. Open STM32CubeIDE.
+2. Select **File → Import → General → Existing Projects into Workspace**.
+3. Select the repository root and import the detected Lighthouse project.
+4. Build using the project configuration.
+
+Keep the project metadata, `Lighthouse.ioc`, `Core/`, `Drivers/`, startup files and linker scripts together. The saved CubeMX configuration is part of the project; do not regenerate it merely for repository cleanup.
+
+### 2. ESP32 firmware — PlatformIO
+
+Open `firmware/esp32/` as a PlatformIO project. With PlatformIO Core installed:
+
+```bash
+cd firmware/esp32
+pio run
+pio run --target upload
+pio device monitor --baud 400000
+```
+
+The project configuration selects the `esp32dev` board and Arduino framework. Confirm the correct serial upload port before flashing.
+
+### 3. GO recognition — Python / PyTorch
+
+The Python environment and live-detector instructions are maintained in the [GO recognition README](extensions/go-word-recognition/README.md).
+
+A typical setup on macOS or Linux is:
+
+```bash
+cd extensions/go-word-recognition
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# Set this to the ESP32 USB serial device on your computer.
+export LIGHTHOUSE_GO_SERIAL_PORT=/dev/cu.usbserial-XXXX
+python detect_go.py
+```
+
+On Windows, set `LIGHTHOUSE_GO_SERIAL_PORT` to the appropriate COM port before running the detector. Close other serial monitors that may be using the ESP32 port.
+
+The public speech-command corpus and personal audio recordings are not included in the repository. Dataset preparation, training and model-adaptation steps are described in the [GO recognition guide](extensions/go-word-recognition/README.md).
+
+## Design files and project media
+
+### CAD models
+
+The mechanical design is available in three formats:
+
+- [Fusion 360 source (`.f3d`)](docs/hardware/cad/LighthouseCAD.f3d) — editable native design.
+- [STEP model (`.step`)](docs/hardware/cad/LighthouseCAD.step) — neutral CAD exchange format.
+- [STL model (`.stl`)](docs/hardware/cad/LighthouseCAD.stl) — mesh export for 3D-printing workflows.
+
+### Prototype photographs
+
+<p align="center">
+  <img src="docs/hardware/photos/circuitfromtop.jpeg" alt="Lighthouse hardware photograph" width="31%"/>
+  <img src="docs/hardware/photos/circuit.jpeg" alt="Lighthouse hardware photograph" width="31%"/>
+  <img src="docs/hardware/photos/stepper.jpeg" alt="Lighthouse actuator photograph" width="31%"/>
+</p>
+
+See the full [hardware photo collection](docs/hardware/photos/).
+
+### Demonstration videos
+
+- [System demonstration](docs/hardware/videos/demo.mov)
+- [GO voice-trigger demonstration](docs/hardware/videos/go.mov)
+
+### Project presentation
+
+[Open the PowerPoint presentation](docs/presentation/lighthouse_project_presentation.pptx).
+
+## Technical documentation
+
+| Document | Description |
+|---|---|
+| [System architecture](docs/architecture/system-architecture.md) | Subsystem boundaries and signal paths |
+| [Localization pipeline](docs/algorithms/localization-pipeline.md) | Acquisition, GCC-PHAT, TDOA and DOA processing |
+| [Microphone array and wiring](docs/hardware/microphone-array.md) | Channel assignment, MCU pins and array geometry |
+| [Bill of materials](docs/hardware/bill-of-materials.md) | Identified hardware and items requiring confirmation |
+| [GO recognition extension](extensions/go-word-recognition/README.md) | Audio protocol, CNN, setup and inference |
+| [Development status](docs/development-status.md) | Implementation notes and available verification evidence |
+| [Validation plan](docs/verification/validation-plan.md) | Test sequence and evidence requirements |
+| [Documentation index](docs/README.md) | Full technical-documentation index |
+
+## Reproducibility and validation
+
+This repository brings together the STM32 and ESP32 firmware, host-side recognition software, model checkpoints, CAD exports, photographs, videos and project documentation.
+
+Implementation details should be distinguished from measured validation results. In particular, the STM32 source includes the multi-I²S localization pipeline, while the supplied records identify inter-stream timing calibration and repeatable DOA measurements as items requiring explicit evidence. The GO model checkpoint metrics are stored metadata; the original training datasets and split manifests are not included for independent reproduction.
+
+For the current evidence and known limitations, see the [development status](docs/development-status.md), [validation plan](docs/verification/validation-plan.md) and [model artifact notes](extensions/go-word-recognition/models/README.md).
